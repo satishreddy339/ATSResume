@@ -1,0 +1,1 @@
+{"root":["./src/App.tsx","./src/main.tsx","./src/api/client.ts","./src/components/ScoreWidgets.tsx","./src/pages/AnalyzerPages.tsx","./src/pages/BuilderPages.tsx","./src/pages/SettingsPages.tsx","./src/types/api.ts"],"version":"5.9.3"}
