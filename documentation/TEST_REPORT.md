@@ -42,5 +42,18 @@ Result: **PASS** (`tsc -b && vite build` — 0 TypeScript errors, built in 2.10s
 1. **Multi-column DOCX detection**: `python-docx` includes a default `<w:cols w:space="720"/>` tag before custom `<w:cols w:num="2"/>` tags; updated `docx_parser.py` to inspect `findall(w:cols)`.
 2. **Star bullet swallowing experience header**: `★` and `☆` were missing from `BULLET_PREFIX_RE` in `section_extractor.py`, causing an unrecognized bullet right after a role header with 0 prior bullets to overwrite the role entry. Fixed and verified via corpus test.
 
-## Android Build Status
-See latest Gradle build output in `android/app/build/outputs/apk/` once `task-183` completes (we will update this section immediately after Gradle finishes).
+## Android Build & Unit Tests (`android/`)
+Command:
+```bash
+cd android && ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease
+```
+*(In rate-limited CI/sandbox environments, pass `--init-script` pointing to Google's Maven Central mirror.)*
+
+Result: **BUILD SUCCESSFUL** (1m 49s, 100 actionable tasks)
+- **Debug APK**: `android/app/build/outputs/apk/debug/app-debug.apk` (**18 MB**)
+- **Release APK (R8 minified & resource shrunk)**: `android/app/build/outputs/apk/release/app-release.apk` (**1.5 MB**)
+- **Unit Tests (`:app:testDebugUnitTest`)**: **PASS** (`ModelSerializationTest`)
+- **Lint (`:app:lintVitalRelease`)**: **PASS**
+- **Kotlin warnings/errors**: **0** (replaced deprecated `ArrowBack` with `AutoMirrored.Filled.ArrowBack`; added `-dontwarn` rules for Tink compile-only `errorprone` annotations in `proguard-rules.pro`).
+
+> **Note (Section 9.4 transparency)**: This headless Linux VM has no preinstalled Android emulator system images, so runtime installation / interactive UI testing on an Android emulator or physical device has **not** yet been performed and should be run locally via Android Studio before publishing to end users.
