@@ -6,10 +6,14 @@ import { MatchBadge, ScoreRing, SeverityBadge, scoreBarColor, scoreColor } from 
 export function AtsDashboardPage({
   report,
   onRerunWeights,
+  onQuickDownload,
+  onGoReconstruct,
   busy,
 }: {
   report: ATSAnalysisReport | null;
   onRerunWeights: (w: ScoringWeights) => void;
+  onQuickDownload?: (fmt: "pdf" | "docx" | "txt") => void;
+  onGoReconstruct?: () => void;
   busy: boolean;
 }) {
   const [tab, setTab] = useState<"overview" | "profiles" | "issues" | "simulator" | "plaintext" | "achievements">("overview");
@@ -38,7 +42,26 @@ export function AtsDashboardPage({
             Transparent heuristic evaluation · Confidence: <strong className="uppercase">{report.confidence_level}</strong>
           </p>
         </div>
-        <div className="flex flex-wrap gap-1.5 rounded-lg bg-slate-100 p-1">
+        <div className="flex flex-wrap items-center gap-2">
+          {onGoReconstruct && (
+            <button className="btn-primary py-1.5 text-xs" disabled={busy} onClick={onGoReconstruct}>
+              Optimize &amp; Reconstruct
+            </button>
+          )}
+          {onQuickDownload && (
+            <>
+              <button className="btn-secondary py-1.5 text-xs" disabled={busy} onClick={() => onQuickDownload("pdf")}>
+                Download PDF
+              </button>
+              <button className="btn-secondary py-1.5 text-xs" disabled={busy} onClick={() => onQuickDownload("docx")}>
+                Download DOCX
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-1.5 rounded-lg bg-slate-100 p-1 w-fit">
           {(["overview", "profiles", "issues", "achievements", "simulator", "plaintext"] as const).map((t) => (
             <button
               key={t}
@@ -50,7 +73,6 @@ export function AtsDashboardPage({
               {t === "plaintext" ? "Plain Text" : t === "profiles" ? "13 ATS Profiles" : t}
             </button>
           ))}
-        </div>
       </div>
 
       <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">

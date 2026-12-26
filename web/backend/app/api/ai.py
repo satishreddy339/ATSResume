@@ -89,6 +89,10 @@ async def reconstruct_resume(req: ReconstructRequest):
         target_role=req.target_role,
     )
 
+    from app.ats_engine.scorer import run_ats_analysis
+
+    before_analysis = run_ats_analysis(master_doc, jd=jd)
+
     # Persist as a new tailored version; NEVER overwrite master resume
     now = utc_now_iso()
     plain = generate_txt(result.reconstructed_resume)
@@ -112,8 +116,14 @@ async def reconstruct_resume(req: ReconstructRequest):
                 "has_headers_footers": False,
                 "has_floating_elements": False,
                 "has_images": False,
+                "has_skill_bars_hint": False,
                 "is_image_only_pdf": False,
+                "is_encrypted": False,
+                "ocr_used": False,
+                "fonts_used": ["Calibri"],
                 "unusual_bullets": [],
+                "encoding": "utf-8",
+                "warnings": [],
             }
         ),
         created_at=now,
@@ -121,6 +131,16 @@ async def reconstruct_resume(req: ReconstructRequest):
     )
     db.save_resume(new_doc.model_dump())
     db.save_proposals(master_doc.id, new_doc.id, [p.model_dump() for p in result.proposals])
+
+    # Run & persist fresh ATS analysis on the reconstructed version immediately
+    after_analysis = run_ats_analysis(new_doc, jd=jd)
+    db.save_analysis(after_analysis.model_dump())
+
+    before_codes = {i.code: i.title for i in before_analysis.issues}
+    after_codes = {i.code: i.title for i in after_analysis.issues}
+    result.before_score = before_analysis.overall_score
+    result.after_score = after_analysis.overall_score
+    result.issues_fixed = [t for c, t in before_codes.items() if c not in after_codes]
     return result
 
 

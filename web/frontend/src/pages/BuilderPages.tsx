@@ -20,6 +20,9 @@ export function ReconstructionPage({
   proposals,
   onRun,
   onProposalAction,
+  onQuickDownload,
+  onOpenBuilder,
+  onAddVerifiedSkills,
   busy,
 }: {
   resume: ParsedResumeDocument | null;
@@ -28,8 +31,13 @@ export function ReconstructionPage({
   proposals: ChangeProposal[];
   onRun: (useAi: boolean) => void;
   onProposalAction: (id: string, status: "approved" | "rejected") => void;
+  onQuickDownload: (resumeId: string, fmt: "pdf" | "docx" | "txt") => void;
+  onOpenBuilder: () => void;
+  onAddVerifiedSkills: (skills: string[]) => void;
   busy: boolean;
 }) {
+  const [checkedSkills, setCheckedSkills] = useState<string[]>([]);
+
   if (!resume) {
     return (
       <div className="card p-10 text-center text-sm text-slate-500">
@@ -39,6 +47,11 @@ export function ReconstructionPage({
   }
 
   const aiReady = Boolean(aiStatus?.is_local_provider || (aiStatus?.has_api_key && aiStatus?.consent_granted));
+  const missingKws = result?.missing_keywords || [];
+
+  const toggleSkill = (sk: string) => {
+    setCheckedSkills((prev) => (prev.includes(sk) ? prev.filter((x) => x !== sk) : [...prev, sk]));
+  };
 
   return (
     <div className="space-y-6">
@@ -48,43 +61,139 @@ export function ReconstructionPage({
           <p className="text-sm text-slate-500">Zero-fabrication mode: master resume is never overwritten automatically.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button className="btn-secondary" disabled={busy} onClick={() => onRun(false)}>
-            Run Offline Rule-Based Cleanup
+          <button className="btn-primary" disabled={busy} onClick={() => onRun(false)}>
+            {busy ? "Processing..." : "Run Offline Rule-Based Cleanup"}
           </button>
-          <button className="btn-primary" disabled={busy || !aiReady} onClick={() => onRun(true)} title={aiReady ? "" : "Configure AI key and enable consent first"}>
+          <button className="btn-secondary" disabled={busy || !aiReady} onClick={() => onRun(true)} title={aiReady ? "" : "Configure AI key and enable consent first"}>
             <Sparkles className="h-4 w-4" /> Reconstruct with {aiStatus?.provider || "Gemini"}
           </button>
         </div>
       </div>
 
       {!aiReady && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
-          <strong>AI Mode Locked:</strong> External AI requires both an API key (in AI Config) and explicit consent (in Privacy Settings), or use local Ollama. You can run <strong>Offline Rule-Based Cleanup</strong> right now with zero data leaving your computer.
+        <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-xs text-sky-900">
+          <strong>Offline Mode Ready:</strong> Click <strong>Run Offline Rule-Based Cleanup</strong> anytime — it works 100% locally with zero API key needed. External AI ({aiStatus?.provider || "Gemini"}) is optional and requires an API key (in AI Config) plus explicit consent (in Privacy Settings).
         </div>
       )}
 
       {result && (
-        <div className="grid gap-4 sm:grid-cols-4">
-          <div className="card p-4">
-            <div className="text-xs text-slate-500">Provider</div>
-            <div className="mt-1 text-sm font-bold text-slate-900">{result.provider_used}</div>
-            <div className="text-[11px] text-slate-400">{result.model_used}</div>
+        <>
+          <div className="card border-2 border-emerald-300 bg-emerald-50/40 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <CheckCircle2 className="mt-0.5 h-7 w-7 shrink-0 text-emerald-600" />
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">
+                    Reconstruction Completed — Tailored Version Saved
+                  </h2>
+                  <p className="text-xs text-slate-600">
+                    Provider: <strong>{result.provider_used}</strong> ({result.model_used}) ·{" "}
+                    {result.before_score != null && result.after_score != null && (
+                      <span>
+                        ATS Score: <strong>{result.before_score.toFixed(1)}</strong> →{" "}
+                        <strong className="text-emerald-700">{result.after_score.toFixed(1)}</strong>
+                      </span>
+                    )}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button className="btn-primary py-1.5 text-xs" disabled={busy} onClick={() => onQuickDownload(result.new_version_id, "pdf")}>
+                  <Download className="h-3.5 w-3.5" /> Download PDF
+                </button>
+                <button className="btn-secondary py-1.5 text-xs" disabled={busy} onClick={() => onQuickDownload(result.new_version_id, "docx")}>
+                  <Download className="h-3.5 w-3.5" /> Download DOCX
+                </button>
+                <button className="btn-secondary py-1.5 text-xs" disabled={busy} onClick={() => onQuickDownload(result.new_version_id, "txt")}>
+                  <FileText className="h-3.5 w-3.5" /> TXT
+                </button>
+                <button className="btn-secondary py-1.5 text-xs" onClick={onOpenBuilder}>
+                  Edit in Builder
+                </button>
+              </div>
+            </div>
+
+            {result.actions_summary && result.actions_summary.length > 0 && (
+              <ul className="mt-3 list-disc space-y-1 pl-5 text-xs text-emerald-950">
+                {result.actions_summary.map((item, idx) => <li key={idx}>{item}</li>)}
+              </ul>
+            )}
+
+            {result.issues_fixed && result.issues_fixed.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {result.issues_fixed.map((fix, idx) => (
+                  <span key={idx} className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                    Fixed: {fix}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
-          <div className="card p-4">
-            <div className="text-xs text-slate-500">Proposed Edits</div>
-            <div className="mt-1 text-2xl font-bold text-indigo-600">{proposals.length}</div>
-          </div>
-          <div className="card p-4">
-            <div className="text-xs text-slate-500">Integrity Warnings</div>
-            <div className={`mt-1 text-2xl font-bold ${result.integrity_warnings.length ? "text-rose-600" : "text-emerald-600"}`}>
-              {result.integrity_warnings.length}
+
+          <div className="grid gap-4 sm:grid-cols-4">
+            <div className="card p-4">
+              <div className="text-xs text-slate-500">ATS Score (Before → After)</div>
+              <div className="mt-1 text-xl font-bold text-slate-900">
+                {result.before_score?.toFixed(0) ?? "—"} → <span className="text-emerald-600">{result.after_score?.toFixed(0) ?? "—"}</span>
+              </div>
+            </div>
+            <div className="card p-4">
+              <div className="text-xs text-slate-500">Proposed Edits</div>
+              <div className="mt-1 text-2xl font-bold text-indigo-600">{proposals.length}</div>
+            </div>
+            <div className="card p-4">
+              <div className="text-xs text-slate-500">Integrity Warnings</div>
+              <div className={`mt-1 text-2xl font-bold ${result.integrity_warnings.length ? "text-rose-600" : "text-emerald-600"}`}>
+                {result.integrity_warnings.length}
+              </div>
+            </div>
+            <div className="card p-4">
+              <div className="text-xs text-slate-500">Token Estimate</div>
+              <div className="mt-1 text-sm font-bold text-slate-900">
+                In: {result.token_usage_estimate.input_tokens || 0} / Out: {result.token_usage_estimate.output_tokens || 0}
+              </div>
             </div>
           </div>
-          <div className="card p-4">
-            <div className="text-xs text-slate-500">Token Estimate</div>
-            <div className="mt-1 text-sm font-bold text-slate-900">
-              In: {result.token_usage_estimate.input_tokens || 0} / Out: {result.token_usage_estimate.output_tokens || 0}
+        </>
+      )}
+
+      {missingKws.length > 0 && (
+        <div className="card p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                <AlertTriangle className="h-4 w-4 text-amber-500" /> Verify Missing JD Skills (Honest Alignment Boost)
+              </h3>
+              <p className="text-xs text-slate-500">
+                We never fabricate skills you do not have. Check <strong>only</strong> skills where you genuinely have hands-on experience to add them to your tailored version and re-score.
+              </p>
             </div>
+            <button
+              className="btn-primary py-1.5 text-xs"
+              disabled={busy || checkedSkills.length === 0}
+              onClick={() => {
+                onAddVerifiedSkills(checkedSkills);
+                setCheckedSkills([]);
+              }}
+            >
+              Add {checkedSkills.length} Confirmed Skill(s) &amp; Re-Score
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {missingKws.map((kw) => {
+              const active = checkedSkills.includes(kw);
+              return (
+                <label
+                  key={kw}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
+                    active ? "border-indigo-600 bg-indigo-50 text-indigo-800" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  <input type="checkbox" checked={active} onChange={() => toggleSkill(kw)} className="h-3.5 w-3.5" />
+                  {kw}
+                </label>
+              );
+            })}
           </div>
         </div>
       )}

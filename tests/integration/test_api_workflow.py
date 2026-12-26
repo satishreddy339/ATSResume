@@ -24,6 +24,17 @@ def test_full_end_to_end_workflow(client):
     version_id = rec_data["new_version_id"]
     assert version_id != resume_id
     assert len(rec_data["proposals"]) >= 1
+    assert rec_data["before_score"] is not None
+    assert rec_data["after_score"] is not None
+    assert rec_data["after_score"] >= rec_data["before_score"]
+    assert len(rec_data["actions_summary"]) >= 1
+    assert isinstance(rec_data["missing_keywords"], list)
+
+    # Confirm reconstructed version gets 100% parsing & formatting scores when re-opened
+    re_rep = client.post("/api/analysis/run", json={"resume_id": version_id, "job_id": job_id}).json()
+    dim_map = {d["key"]: d["score"] for d in re_rep["dimensions"]}
+    assert dim_map["parsing"] == 100.0
+    assert dim_map["formatting"] == 100.0
 
     # 4. Approve a proposal
     first_prop = rec_data["proposals"][0]

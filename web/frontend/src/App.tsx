@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
-  Bot, FileCheck2, FileSearch, FolderKanban, Home, LayoutDashboard, Lock, PlayCircle, Sparkles, UploadCloud,
+  AlertCircle, Bot, CheckCircle2, FileCheck2, FileSearch, FolderKanban, Home, LayoutDashboard, Loader2, Lock, PlayCircle, Sparkles, UploadCloud,
 } from "lucide-react";
 import { api } from "./api/client";
 import type {
@@ -20,6 +20,14 @@ import { AiConfigPage, LibraryPage, PrivacyPage } from "./pages/SettingsPages";
 import { ScoreRing } from "./components/ScoreWidgets";
 
 type NavKey = "home" | "upload" | "analyzer" | "matrix" | "reconstruct" | "builder" | "ai" | "library" | "privacy";
+
+interface UploadStatus {
+  state: "idle" | "uploading" | "success" | "error";
+  filename?: string;
+  sizeBytes?: number;
+  message?: string;
+  doc?: ParsedResumeDocument;
+}
 
 export default function App() {
   const [nav, setNav] = useState<NavKey>("home");
@@ -41,10 +49,12 @@ export default function App() {
   const [resumeLabel, setResumeLabel] = useState("Master Resume");
   const [jdText, setJdText] = useState("");
   const [jdTitle, setJdTitle] = useState("");
+  const [uploadStatus, setUploadStatus] = useState<UploadStatus>({ state: "idle" });
+  const [jdStatus, setJdStatus] = useState<{ state: "idle" | "uploading" | "success" | "error"; message?: string; jd?: JobDescriptionAnalysis }>({ state: "idle" });
 
   const notify = (msg: string, err = false) => {
     setToast({ msg, err });
-    setTimeout(() => setToast(null), 4500);
+    setTimeout(() => setToast(null), 5000);
   };
 
   const refreshAll = async () => {
@@ -97,6 +107,8 @@ export default function App() {
       setActiveResumeId(data.resume.id);
       setActiveJobId(data.job.id);
       setReport(data.analysis);
+      setUploadStatus({ state: "success", filename: data.resume.metadata.filename, sizeBytes: data.resume.metadata.file_size_bytes, doc: data.resume, message: "Loaded sample resume." });
+      setJdStatus({ state: "success", jd: data.job, message: "Loaded sample job description." });
       setNav("analyzer");
       notify("Loaded 9.5-yr Cloud/DevOps FinTech sample scenario!");
     } catch (e: unknown) {
@@ -108,14 +120,24 @@ export default function App() {
 
   const handleResumeUpload = async (file: File) => {
     setBusy(true);
+    setUploadStatus({ state: "uploading", filename: file.name, sizeBytes: file.size, message: `Uploading and parsing ${file.name}...` });
     try {
       const doc = await api.uploadResume(file, resumeLabel || file.name);
       setResumes((prev) => [doc, ...prev]);
       setActiveResumeId(doc.id);
+      setUploadStatus({
+        state: "success",
+        filename: doc.metadata.filename,
+        sizeBytes: doc.metadata.file_size_bytes,
+        doc,
+        message: `Successfully attached and parsed ${doc.metadata.filename}.`,
+      });
       await runAnalysis(doc.id, activeJobId);
       notify(`Parsed ${doc.metadata.filename} successfully!`);
     } catch (e: unknown) {
-      notify(e instanceof Error ? e.message : "Upload failed", true);
+      const msg = e instanceof Error ? e.message : "Upload failed";
+      setUploadStatus({ state: "error", filename: file.name, sizeBytes: file.size, message: msg });
+      notify(msg, true);
     } finally {
       setBusy(false);
     }
@@ -124,15 +146,19 @@ export default function App() {
   const handlePasteResume = async () => {
     if (!pasteResumeText.trim()) return;
     setBusy(true);
+    setUploadStatus({ state: "uploading", filename: "Pasted text", message: "Parsing pasted resume text..." });
     try {
       const doc = await api.pasteResume(pasteResumeText, resumeLabel);
       setResumes((prev) => [doc, ...prev]);
       setActiveResumeId(doc.id);
       setPasteResumeText("");
+      setUploadStatus({ state: "success", filename: doc.metadata.filename, sizeBytes: doc.metadata.file_size_bytes, doc, message: "Pasted resume parsed and ready!" });
       await runAnalysis(doc.id, activeJobId);
       notify("Parsed pasted resume text!");
     } catch (e: unknown) {
-      notify(e instanceof Error ? e.message : "Parse failed", true);
+      const msg = e instanceof Error ? e.message : "Parse failed";
+      setUploadStatus({ state: "error", message: msg });
+      notify(msg, true);
     } finally {
       setBusy(false);
     }
@@ -141,15 +167,37 @@ export default function App() {
   const handlePasteJd = async () => {
     if (!jdText.trim()) return;
     setBusy(true);
+    setJdStatus({ state: "uploading", message: "Analyzing job description..." });
     try {
       const jd = await api.pasteJob(jdText, jdTitle);
       setJobs((prev) => [jd, ...prev]);
       setActiveJobId(jd.id);
+      setJdStatus({ state: "success", jd, message: `Analyzed JD: ${jd.title}` });
       if (activeResumeId) await runAnalysis(activeResumeId, jd.id);
-      setNav("matrix");
       notify(`Analyzed JD: ${jd.title}`);
     } catch (e: unknown) {
-      notify(e instanceof Error ? e.message : "JD analysis failed", true);
+      const msg = e instanceof Error ? e.message : "JD analysis failed";
+      setJdStatus({ state: "error", message: msg });
+      notify(msg, true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleJdUpload = async (file: File) => {
+    setBusy(true);
+    setJdStatus({ state: "uploading", message: `Parsing JD file ${file.name}...` });
+    try {
+      const jd = await api.uploadJob(file, jdTitle);
+      setJobs((prev) => [jd, ...prev]);
+      setActiveJobId(jd.id);
+      setJdStatus({ state: "success", jd, message: `Uploaded & analyzed ${file.name}` });
+      if (activeResumeId) await runAnalysis(activeResumeId, jd.id);
+      notify(`Analyzed JD file: ${file.name}`);
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "JD upload failed";
+      setJdStatus({ state: "error", message: msg });
+      notify(msg, true);
     } finally {
       setBusy(false);
     }
@@ -164,9 +212,45 @@ export default function App() {
       setProposals(res.proposals);
       await refreshAll();
       setActiveResumeId(res.new_version_id);
-      notify(`Created optimized version (${res.proposals.length} proposal(s)). Master preserved!`);
+      // Immediately load fresh analysis report for the reconstructed version
+      await runAnalysis(res.new_version_id, activeJobId);
+      notify(
+        `Optimized version saved! Score: ${res.before_score?.toFixed(0) ?? "—"} → ${res.after_score?.toFixed(0) ?? "—"} (${res.proposals.length} edit proposal(s)).`
+      );
     } catch (e: unknown) {
       notify(e instanceof Error ? e.message : "Reconstruction failed", true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAddVerifiedSkills = async (confirmedSkills: string[]) => {
+    if (!activeResume || confirmedSkills.length === 0) return;
+    setBusy(true);
+    try {
+      const existingLow = new Set(activeResume.structured.skills.map((s) => s.toLowerCase()));
+      const additions = confirmedSkills.filter((s) => !existingLow.has(s.toLowerCase()));
+      if (additions.length === 0) return;
+      const updatedStructured: StructuredResume = {
+        ...activeResume.structured,
+        skills: [...activeResume.structured.skills, ...additions],
+      };
+      const updated = await api.updateResume(activeResume.id, updatedStructured);
+      setResumes((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+      await runAnalysis(updated.id, activeJobId);
+      setRecResult((prev) =>
+        prev
+          ? {
+              ...prev,
+              missing_keywords: (prev.missing_keywords || []).filter(
+                (k) => !additions.some((a) => a.toLowerCase() === k.toLowerCase())
+              ),
+            }
+          : prev
+      );
+      notify(`Added ${additions.length} confirmed skill(s) and re-scored!`);
+    } catch (e: unknown) {
+      notify(e instanceof Error ? e.message : "Failed to update skills", true);
     } finally {
       setBusy(false);
     }
@@ -211,6 +295,36 @@ export default function App() {
       notify(val.overall_validated ? "DOCX, searchable PDF & TXT validated!" : "Generated with warnings — review report.");
     } catch (e: unknown) {
       notify(e instanceof Error ? e.message : "Export failed", true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleQuickDownload = async (resumeId: string, fmt: "pdf" | "docx" | "txt") => {
+    setBusy(true);
+    try {
+      const target = resumes.find((r) => r.id === resumeId);
+      const val = await api.generateExport({
+        resume_id: resumeId,
+        master_resume_id: target?.parent_resume_id || resumeId,
+        job_id: activeJobId,
+        template_id: "minimal_ats",
+        format_style: "chronological",
+      });
+      setValidation(val);
+      const url = val.files[fmt];
+      if (url) {
+        const a = document.createElement("a");
+        a.href = url;
+        const safeLabel = (target?.label || "ATS_Resume").replace(/[^A-Za-z0-9_-]+/g, "_").slice(0, 48);
+        a.download = `${safeLabel}.${fmt}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        notify(`Downloaded ${fmt.toUpperCase()} (${safeLabel}.${fmt})`);
+      }
+    } catch (e: unknown) {
+      notify(e instanceof Error ? e.message : `Failed to generate ${fmt.toUpperCase()}`, true);
     } finally {
       setBusy(false);
     }
@@ -340,10 +454,44 @@ export default function App() {
             <div className="card p-6 space-y-4">
               <h2 className="text-lg font-bold text-slate-900">1. Upload or Paste Resume</h2>
               <input className="input" placeholder="Label (e.g., Master Resume 2026)" value={resumeLabel} onChange={(e) => setResumeLabel(e.target.value)} />
-              <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-8 text-center hover:border-indigo-400">
-                <UploadCloud className="h-8 w-8 text-indigo-500" />
-                <span className="mt-2 text-sm font-semibold text-slate-800">Click to select DOCX, PDF, TXT, RTF, PNG, or JPG</span>
-                <span className="mt-1 text-xs text-slate-500">Scanned PDFs &amp; images use local Tesseract OCR automatically</span>
+              <label
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const f = e.dataTransfer.files?.[0];
+                  if (f) handleResumeUpload(f);
+                }}
+                className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-8 text-center transition ${
+                  uploadStatus.state === "success"
+                    ? "border-emerald-400 bg-emerald-50/60"
+                    : uploadStatus.state === "error"
+                    ? "border-rose-400 bg-rose-50/60"
+                    : uploadStatus.state === "uploading"
+                    ? "border-indigo-400 bg-indigo-50/60"
+                    : "border-slate-300 bg-slate-50 hover:border-indigo-400"
+                }`}
+              >
+                {uploadStatus.state === "uploading" ? (
+                  <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
+                ) : uploadStatus.state === "success" ? (
+                  <CheckCircle2 className="h-8 w-8 text-emerald-600" />
+                ) : uploadStatus.state === "error" ? (
+                  <AlertCircle className="h-8 w-8 text-rose-600" />
+                ) : (
+                  <UploadCloud className="h-8 w-8 text-indigo-500" />
+                )}
+                <span className="mt-2 text-sm font-semibold text-slate-800">
+                  {uploadStatus.state === "uploading"
+                    ? `Parsing ${uploadStatus.filename || "file"}...`
+                    : uploadStatus.state === "success"
+                    ? `Attached: ${uploadStatus.filename}`
+                    : "Click or drag & drop DOCX, PDF, TXT, RTF, PNG, or JPG"}
+                </span>
+                <span className="mt-1 text-xs text-slate-500">
+                  {uploadStatus.state === "success"
+                    ? "Click or drop again to upload a different resume"
+                    : "Scanned PDFs & images use local Tesseract OCR automatically"}
+                </span>
                 <input
                   type="file"
                   className="hidden"
@@ -351,27 +499,116 @@ export default function App() {
                   onChange={(e) => {
                     const f = e.target.files?.[0];
                     if (f) handleResumeUpload(f);
+                    e.currentTarget.value = "";
                   }}
                 />
               </label>
+
+              {uploadStatus.state === "success" && uploadStatus.doc && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-950 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 font-bold text-emerald-800">
+                      <CheckCircle2 className="h-4 w-4" /> Resume Attached &amp; Parsed Successfully
+                    </div>
+                    <span className="rounded-full bg-emerald-200/70 px-2 py-0.5 text-[10px] font-semibold uppercase">
+                      {uploadStatus.doc.metadata.parser_used}{uploadStatus.doc.metadata.ocr_used ? " + OCR" : ""}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px]">
+                    <div><strong>File:</strong> {uploadStatus.doc.metadata.filename}</div>
+                    <div><strong>Size:</strong> {((uploadStatus.sizeBytes || uploadStatus.doc.metadata.file_size_bytes) / 1024).toFixed(1)} KB</div>
+                    <div><strong>Name:</strong> {uploadStatus.doc.structured.contact.full_name || "Not detected"}</div>
+                    <div><strong>Email:</strong> {uploadStatus.doc.structured.contact.email || "Not detected"}</div>
+                    <div><strong>Roles:</strong> {uploadStatus.doc.structured.experience.length}</div>
+                    <div><strong>Skills:</strong> {uploadStatus.doc.structured.skills.length}</div>
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button className="btn-primary py-1 text-xs" onClick={() => setNav("analyzer")}>
+                      View ATS Analyzer
+                    </button>
+                    <button className="btn-secondary py-1 text-xs" onClick={() => setNav("reconstruct")}>
+                      Go to Reconstruct
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {uploadStatus.state === "error" && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800">
+                  <strong>Upload Failed ({uploadStatus.filename || "file"}):</strong> {uploadStatus.message}
+                </div>
+              )}
+
               <div>
                 <label className="text-xs font-semibold text-slate-500">Or paste resume text</label>
-                <textarea rows={6} className="input mt-1 font-mono text-xs" placeholder="Paste raw resume text..." value={pasteResumeText} onChange={(e) => setPasteResumeText(e.target.value)} />
+                <textarea rows={5} className="input mt-1 font-mono text-xs" placeholder="Paste raw resume text..." value={pasteResumeText} onChange={(e) => setPasteResumeText(e.target.value)} />
               </div>
-              <button className="btn-primary w-full" disabled={busy || !pasteResumeText.trim()} onClick={handlePasteResume}>Parse Pasted Resume</button>
+              <button className="btn-primary w-full" disabled={busy || !pasteResumeText.trim()} onClick={handlePasteResume}>
+                {busy ? "Parsing..." : "Parse Pasted Resume"}
+              </button>
             </div>
 
             <div className="card p-6 space-y-4">
               <h2 className="text-lg font-bold text-slate-900">2. Target Job Description</h2>
               <input className="input" placeholder="Job Title (optional — auto-detected)" value={jdTitle} onChange={(e) => setJdTitle(e.target.value)} />
-              <textarea rows={12} className="input text-xs" placeholder="Paste the target job description here..." value={jdText} onChange={(e) => setJdText(e.target.value)} />
-              <button className="btn-primary w-full" disabled={busy || !jdText.trim()} onClick={handlePasteJd}>Analyze JD &amp; Build Matrix</button>
+              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-xs font-semibold text-slate-700 hover:border-indigo-400">
+                <UploadCloud className="h-4 w-4 text-indigo-500" />
+                Upload JD File (PDF, DOCX, TXT, RTF)
+                <input
+                  type="file"
+                  className="hidden"
+                  accept=".pdf,.docx,.txt,.rtf"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleJdUpload(f);
+                    e.currentTarget.value = "";
+                  }}
+                />
+              </label>
+              <textarea rows={10} className="input text-xs" placeholder="Or paste the target job description here..." value={jdText} onChange={(e) => setJdText(e.target.value)} />
+              <button className="btn-primary w-full" disabled={busy || !jdText.trim()} onClick={handlePasteJd}>
+                {busy ? "Analyzing..." : "Analyze JD & Build Matrix"}
+              </button>
+
+              {jdStatus.state === "uploading" && (
+                <div className="flex items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-800">
+                  <Loader2 className="h-4 w-4 animate-spin" /> {jdStatus.message}
+                </div>
+              )}
+
+              {jdStatus.state === "success" && jdStatus.jd && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-950 space-y-2">
+                  <div className="flex items-center gap-2 font-bold text-emerald-800">
+                    <CheckCircle2 className="h-4 w-4" /> Job Description Analyzed &amp; Attached
+                  </div>
+                  <div className="text-[11px]">
+                    <strong>Title:</strong> {jdStatus.jd.title} · <strong>{jdStatus.jd.all_keywords.length}</strong> keywords extracted
+                    {jdStatus.jd.min_years_experience ? ` · ${jdStatus.jd.min_years_experience}+ yrs` : ""}
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button className="btn-primary py-1 text-xs" onClick={() => setNav("matrix")}>View Job Matrix</button>
+                    <button className="btn-secondary py-1 text-xs" onClick={() => setNav("analyzer")}>View ATS Score</button>
+                  </div>
+                </div>
+              )}
+
+              {jdStatus.state === "error" && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+                  <strong>JD Error:</strong> {jdStatus.message}
+                </div>
+              )}
             </div>
           </div>
         )}
 
         {nav === "analyzer" && (
-          <AtsDashboardPage report={report} busy={busy} onRerunWeights={(w) => runAnalysis(undefined, undefined, w)} />
+          <AtsDashboardPage
+            report={report}
+            busy={busy}
+            onRerunWeights={(w) => runAnalysis(undefined, undefined, w)}
+            onQuickDownload={activeResumeId ? (fmt) => handleQuickDownload(activeResumeId, fmt) : undefined}
+            onGoReconstruct={() => setNav("reconstruct")}
+          />
         )}
         {nav === "matrix" && <JobMatrixPage report={report} job={activeJob} />}
         {nav === "reconstruct" && (
@@ -382,6 +619,9 @@ export default function App() {
             proposals={proposals}
             onRun={handleReconstruct}
             onProposalAction={handleProposalAction}
+            onQuickDownload={handleQuickDownload}
+            onOpenBuilder={() => setNav("builder")}
+            onAddVerifiedSkills={handleAddVerifiedSkills}
             busy={busy}
           />
         )}
@@ -399,6 +639,8 @@ export default function App() {
           <LibraryPage
             resumes={resumes}
             activeId={activeResumeId}
+            busy={busy}
+            onQuickDownload={handleQuickDownload}
             onSelect={async (id) => {
               setActiveResumeId(id);
               await runAnalysis(id, activeJobId);

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Bot, CheckCircle2, Copy, Lock, Shield, Trash2, Unplug } from "lucide-react";
+import { Bot, CheckCircle2, Copy, Download, Lock, Shield, Trash2, Unplug } from "lucide-react";
 import { api } from "../api/client";
 import type { AIProviderStatus, ExportRecord, ParsedResumeDocument, PrivacyStatus } from "../types/api";
 
@@ -179,19 +179,23 @@ export function LibraryPage({
   onSelect,
   onClone,
   onDelete,
+  onQuickDownload,
+  busy,
 }: {
   resumes: ParsedResumeDocument[];
   activeId: string | null;
   onSelect: (id: string) => void;
   onClone: (id: string, label: string, role: string) => void;
   onDelete: (id: string) => void;
+  onQuickDownload: (id: string, fmt: "pdf" | "docx" | "txt") => void;
+  busy: boolean;
 }) {
   const [exports, setExports] = useState<ExportRecord[]>([]);
   const [newRole, setNewRole] = useState("Cloud Architect");
 
   useEffect(() => {
     api.listExports().then(setExports).catch(() => {});
-  }, [resumes.length]);
+  }, [resumes.length, busy]);
 
   const rolePresets = [
     "Cloud Architect", "Senior DevOps Engineer", "Platform Engineer", "Kubernetes Engineer",
@@ -202,7 +206,7 @@ export function LibraryPage({
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Resume Library &amp; Versions</h1>
-        <p className="text-sm text-slate-500">Keep one immutable master resume and create tailored versions per role.</p>
+        <p className="text-sm text-slate-500">Keep one immutable master resume and create tailored versions per role. Download any version directly as ATS-safe PDF, DOCX, or TXT.</p>
       </div>
 
       <div className="card p-5">
@@ -229,7 +233,16 @@ export function LibraryPage({
                   {r.target_role || "General"} · {r.structured.experience.length} roles · {r.structured.skills.length} skills · {r.metadata.filename}
                 </div>
               </div>
-              <div className="flex gap-1.5">
+              <div className="flex flex-wrap gap-1.5">
+                <button className="btn-primary py-1.5 text-xs" disabled={busy} onClick={() => onQuickDownload(r.id, "pdf")}>
+                  <Download className="h-3.5 w-3.5" /> PDF
+                </button>
+                <button className="btn-secondary py-1.5 text-xs" disabled={busy} onClick={() => onQuickDownload(r.id, "docx")}>
+                  <Download className="h-3.5 w-3.5" /> DOCX
+                </button>
+                <button className="btn-secondary py-1.5 text-xs" disabled={busy} onClick={() => onQuickDownload(r.id, "txt")}>
+                  TXT
+                </button>
                 <button className="btn-secondary py-1.5 text-xs" onClick={() => onSelect(r.id)}>Open</button>
                 <button className="btn-secondary py-1.5 text-xs" onClick={() => onClone(r.id, `${newRole} Version`, newRole)}>
                   <Copy className="h-3.5 w-3.5" /> Clone

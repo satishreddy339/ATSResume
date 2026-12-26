@@ -360,6 +360,11 @@ class ReconstructionResult(BaseModel):
     stage_statuses: list[dict[str, Any]] = Field(default_factory=list)
     integrity_warnings: list[str] = Field(default_factory=list)
     missing_info_questions: list[str] = Field(default_factory=list)
+    missing_keywords: list[str] = Field(default_factory=list)
+    before_score: float | None = None
+    after_score: float | None = None
+    issues_fixed: list[str] = Field(default_factory=list)
+    actions_summary: list[str] = Field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------

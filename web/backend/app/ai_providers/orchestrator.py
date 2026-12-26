@@ -113,55 +113,147 @@ def categorize_skills_deterministic(skills: list[str]) -> list[SkillCategory]:
     return [SkillCategory(category=c, skills=buckets[c]) for c in order if buckets.get(c)]
 
 
+def _standardize_date_token(raw: str) -> str:
+    """Normalize dates like '03/2019', 'March 2019', '2019', or 'current' to 'Mon YYYY' / 'Present'."""
+    s = (raw or "").strip()
+    if not s:
+        return s
+    low = s.lower()
+    if low in {"present", "current", "now", "till date", "to date"}:
+        return "Present"
+    month_names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    # Numeric MM/YYYY
+    m_num = re.match(r"^(\d{1,2})/(\d{4})$", s)
+    if m_num:
+        mm = int(m_num.group(1))
+        if 1 <= mm <= 12:
+            return f"{month_names[mm - 1]} {m_num.group(2)}"
+    # Full/abbreviated month name + year
+    m_txt = re.match(r"^(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(\d{4})$", low)
+    if m_txt:
+        abbr = m_txt.group(1)[:3].title()
+        return f"{abbr} {m_txt.group(2)}"
+    return s
+
+
+def _canonical_headings_for(r: StructuredResume) -> list[str]:
+    headings: list[str] = []
+    if r.summary:
+        headings.append("Professional Summary")
+    if r.skills or r.categorized_skills:
+        headings.append("Technical Skills")
+    if r.experience:
+        headings.append("Professional Experience")
+    if r.projects:
+        headings.append("Projects")
+    if r.education:
+        headings.append("Education")
+    if r.certifications:
+        headings.append("Certifications")
+    if r.achievements:
+        headings.append("Achievements")
+    return headings
+
+
 def _rewrite_bullet_deterministic(bullet: str) -> tuple[str, str, bool]:
-    """Safe offline rule-based bullet improvement: removes passive prefixes without fabricating metrics."""
-    orig = bullet.strip()
+    """Safe offline rule-based bullet improvement: strengthens phrasing & punctuation without fabricating metrics."""
+    orig = re.sub(r"\s+", " ", (bullet or "").strip())
+    if not orig:
+        return orig, "", False
+
+    improved = orig
+    reasons: list[str] = []
+
     replacements = [
         (r"^Responsible for managing\b", "Managed"),
         (r"^Responsible for designing\b", "Designed"),
         (r"^Responsible for building\b", "Built"),
         (r"^Responsible for implementing\b", "Implemented"),
+        (r"^Responsible for maintaining\b", "Maintained"),
+        (r"^Responsible for developing\b", "Developed"),
+        (r"^Responsible for automating\b", "Automated"),
         (r"^Responsible for cloud infrastructure migration\b", "Led cloud infrastructure migration"),
         (r"^Responsible for\b", "Executed"),
         (r"^Helped with\b", "Supported"),
-        (r"^Worked on\b", "Contributed to"),
+        (r"^Helped to\b", "Supported"),
+        (r"^Helped in\b", "Supported"),
+        (r"^Worked on\b", "Delivered"),
+        (r"^Worked with\b", "Collaborated with"),
         (r"^Assisted in\b", "Supported"),
+        (r"^Assisted with\b", "Supported"),
         (r"^Duties included\b", "Delivered"),
-        (r"^Involved in\b", "Participated in"),
+        (r"^Involved in\b", "Contributed to"),
+        (r"^Part of\b", "Collaborated within"),
+        (r"^Tasked with\b", "Executed"),
+        (r"^Handled\b", "Managed"),
+        (r"^Dealt with\b", "Resolved"),
+        (r"^Oversaw\b", "Led"),
+        (r"^Performed\b", "Executed"),
+        (r"^Used\b", "Leveraged"),
     ]
     for pat, rep in replacements:
-        if re.search(pat, orig, re.IGNORECASE):
-            improved = re.sub(pat, rep, orig, count=1, flags=re.IGNORECASE)
-            if not improved.endswith("."):
-                improved += "."
-            return (
-                improved,
-                "Replaced passive phrasing with a direct action verb while preserving exact scope and facts.",
-                False,
-            )
-    return orig, "", False
+        if re.search(pat, improved, re.IGNORECASE):
+            improved = re.sub(pat, rep, improved, count=1, flags=re.IGNORECASE)
+            reasons.append("Replaced passive lead-in with a strong action verb")
+            break
+
+    # Capitalize first character if lowercase
+    if improved and improved[0].islower():
+        improved = improved[0].upper() + improved[1:]
+        reasons.append("Capitalized bullet start")
+
+    # Strip trailing semicolons/commas and ensure clean terminal period
+    if improved.endswith((";", ",")):
+        improved = improved[:-1].rstrip() + "."
+        reasons.append("Standardized ending punctuation")
+    elif len(improved.split()) >= 5 and improved[-1] not in ".!?":
+        improved = improved + "."
+        reasons.append("Added clean ending punctuation")
+
+    # Fix common spacing around slashes/commas
+    cleaned = re.sub(r"\s+([,;:.])", r"\1", improved)
+    if cleaned != improved:
+        improved = cleaned
+        reasons.append("Cleaned extra spacing")
+
+    if improved != bullet.strip():
+        return improved, "; ".join(reasons) + " (facts preserved).", False
+    return bullet.strip(), "", False
 
 
 def _build_summary_deterministic(structured: StructuredResume, jd: JobDescriptionAnalysis | None) -> tuple[str, str]:
-    yrs = f"{structured.estimated_years_experience:g}+ years" if structured.estimated_years_experience else "extensive experience"
-    top_skills = structured.skills[:8]
-    role_hint = jd.title.split("—")[0].split("-")[0].strip() if jd else (structured.experience[0].title if structured.experience else "Technical Professional")
+    yrs = f"{structured.estimated_years_experience:g}+ years" if structured.estimated_years_experience else "proven experience"
+    role_hint = (
+        jd.title.split("—")[0].split("-")[0].strip()
+        if jd and jd.title
+        else (structured.experience[0].title if structured.experience else "Technical Professional")
+    )
+
+    # Prioritize ONLY verified skills that also appear in the target JD
+    jd_kw_low = {k.lower() for k in (jd.all_keywords if jd else [])}
+    verified_matched = [s for s in structured.skills if s.lower() in jd_kw_low]
+    verified_other = [s for s in structured.skills if s.lower() not in jd_kw_low]
+    top_skills = (verified_matched + verified_other)[:10]
+    skill_phrase = ", ".join(top_skills) if top_skills else "modern cloud and engineering platforms"
 
     if structured.summary:
-        base = structured.summary.strip()
+        base = re.sub(r"\s+", " ", structured.summary.strip())
         if not base.endswith("."):
             base += "."
-        return (
-            base,
-            f"Retained grounded professional summary aligned to {role_hint} without introducing unverified claims.",
-        )
+        # Append concise JD-aligned verified-skills line only if we have matched skills not already in summary
+        missing_in_sum = [s for s in verified_matched if s.lower() not in base.lower()][:6]
+        if missing_in_sum:
+            tail = f" Core verified expertise aligned to {role_hint} includes {', '.join(missing_in_sum)}."
+            return base + tail, f"Preserved original summary and surfaced {len(missing_in_sum)} verified JD-relevant skill(s) without inventing new ones."
+        if base != structured.summary.strip():
+            return base, "Normalized whitespace and punctuation in professional summary."
+        return base, f"Retained grounded professional summary aligned to {role_hint} without introducing unverified claims."
 
-    skill_phrase = ", ".join(top_skills) if top_skills else "modern engineering technologies"
     summary = (
-        f"{role_hint} with {yrs} of hands-on experience delivering reliable, secure production systems. "
+        f"{role_hint} with {yrs} of hands-on experience designing, automating, and operating reliable production systems. "
         f"Verified technical expertise spans {skill_phrase}."
     )
-    return summary, "Constructed concise summary strictly from verified tenure and listed skills."
+    return summary, "Constructed concise ATS-friendly summary strictly from verified tenure and listed skills."
 
 
 async def run_reconstruction(
@@ -297,8 +389,11 @@ async def run_reconstruction(
             reconstructed = master_doc.structured.model_copy(deep=True)
             proposals = []
 
+    actions_summary: list[str] = []
+    missing_keywords: list[str] = []
+
     if used_offline:
-        # Offline deterministic summary & passive-phrasing cleanup
+        # 1. Offline deterministic summary upgrade (strictly verified facts)
         sum_text, sum_reason = _build_summary_deterministic(master_doc.structured, jd)
         if sum_text != master_doc.structured.summary:
             proposals.append(ChangeProposal(
@@ -310,9 +405,22 @@ async def run_reconstruction(
                 approval_status=ApprovalStatus.PENDING,
             ))
             reconstructed.summary = sum_text
+            actions_summary.append("Enhanced Professional Summary with verified JD-relevant skills (zero fabrication).")
         stage_statuses.append({"stage": "summary_generation", "status": "ok", "mode": "offline"})
 
+        # 2. Experience bullet strengthening + date format standardization
+        bullets_improved = 0
+        dates_fixed = 0
         for ei, exp in enumerate(reconstructed.experience):
+            if exp.start_date or exp.end_date:
+                new_s = _standardize_date_token(exp.start_date)
+                new_e = _standardize_date_token(exp.end_date)
+                new_raw = f"{new_s} - {new_e}".strip(" -") if (new_s or new_e) else exp.dates_raw
+                if new_raw and new_raw != exp.dates_raw:
+                    exp.start_date = new_s
+                    exp.end_date = new_e
+                    exp.dates_raw = new_raw
+                    dates_fixed += 1
             for bi, b in enumerate(exp.bullets):
                 imp, reason, changed = _rewrite_bullet_deterministic(b)
                 if imp != b:
@@ -328,18 +436,43 @@ async def run_reconstruction(
                         approval_status=ApprovalStatus.PENDING,
                     ))
                     exp.bullets[bi] = imp
+                    bullets_improved += 1
+        if bullets_improved:
+            actions_summary.append(f"Strengthened {bullets_improved} experience bullet(s) (action verbs, capitalization, punctuation).")
+        if dates_fixed:
+            actions_summary.append(f"Standardized {dates_fixed} employment date range(s) to consistent 'Mon YYYY - Mon YYYY' format.")
         stage_statuses.append({"stage": "experience_rewriting", "status": "ok", "mode": "offline"})
 
-        reconstructed.categorized_skills = categorize_skills_deterministic(master_doc.structured.skills)
+        # 3. Categorize & deduplicate verified skills (prioritize JD-matching verified skills first)
+        cats = categorize_skills_deterministic(master_doc.structured.skills)
+        if jd is not None:
+            jd_kw_low = {k.lower() for k in jd.all_keywords}
+            for cat in cats:
+                cat.skills = sorted(cat.skills, key=lambda s: (0 if s.lower() in jd_kw_low else 1))
+        reconstructed.categorized_skills = cats
+        if cats:
+            actions_summary.append(f"Organized and deduplicated {len(master_doc.structured.skills)} verified skill(s) into {len(cats)} canonical ATS categories.")
         stage_statuses.append({"stage": "skills_categorization", "status": "ok", "mode": "offline"})
 
+        # 4. Canonicalize ATS headings & strip source-layout hazards on export
+        reconstructed.detected_headings = _canonical_headings_for(reconstructed)
+        actions_summary.append("Normalized section headings to canonical ATS headings and cleared source layout hazards (tables, columns, text boxes, non-standard fonts, headers/footers).")
+
+        # 5. Honestly identify missing JD keywords & certifications (NEVER auto-added)
         if jd is not None:
+            src_low = master_doc.source_text.lower()
+            for kw in jd.all_keywords:
+                if kw.lower() not in src_low:
+                    missing_keywords.append(kw)
             for req in jd.required_certifications + jd.preferred_certifications:
-                if req.lower() not in master_doc.source_text.lower():
+                if req.lower() not in src_low:
                     missing_info_questions.append(f"Do you hold '{req}'? It was not found in your original resume.")
         missing_info_questions.append(
             "Do you have verified metrics (e.g., SLA uptime, deployment frequency, cluster count) for any roles? Never add unverified estimates."
         )
+    else:
+        reconstructed.detected_headings = _canonical_headings_for(reconstructed)
+        actions_summary.append(f"Reconstructed with {provider_used} ({model_used}) using zero-fabrication prompts.")
 
     # Always run deterministic Factual Integrity Check against immutable master
     integrity = check_factual_integrity(master_doc.structured, reconstructed, master_doc.source_text)
@@ -366,4 +499,6 @@ async def run_reconstruction(
         stage_statuses=stage_statuses,
         integrity_warnings=integrity_warnings,
         missing_info_questions=missing_info_questions[:8],
+        missing_keywords=missing_keywords[:25],
+        actions_summary=actions_summary,
     )

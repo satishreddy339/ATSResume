@@ -274,6 +274,11 @@ export interface ReconstructionResult {
   stage_statuses: { stage: string; status: string; mode?: string; reason?: string }[];
   integrity_warnings: string[];
   missing_info_questions: string[];
+  missing_keywords?: string[];
+  before_score?: number | null;
+  after_score?: number | null;
+  issues_fixed?: string[];
+  actions_summary?: string[];
 }
 
 export interface IntegrityFlag {

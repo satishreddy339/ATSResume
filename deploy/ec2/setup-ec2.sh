@@ -66,12 +66,19 @@ else
   echo "[2/4] Using existing .env"
 fi
 
+# 0. Pull latest changes if re-running inside a clean git clone
+if [ -d ".git" ] && git diff --quiet && git diff --cached --quiet; then
+  echo "[0/4] Updating repository from origin..."
+  git pull --ff-only || true
+fi
+COMMIT_SHA="$(git rev-parse --short HEAD 2>/dev/null || echo 'unknown')"
+
 # 3. Build & start container
-echo "[3/4] Building & starting ATSResume container on port ${HOST_PORT} (first build takes ~2-3 min)..."
+echo "[3/4] Building & starting ATSResume container (commit: ${COMMIT_SHA}, port: ${HOST_PORT})..."
 if docker info >/dev/null 2>&1; then
-  HOST_PORT="$HOST_PORT" docker compose up -d --build
+  HOST_PORT="$HOST_PORT" docker compose up -d --build --force-recreate
 else
-  sudo HOST_PORT="$HOST_PORT" docker compose up -d --build
+  sudo HOST_PORT="$HOST_PORT" docker compose up -d --build --force-recreate
 fi
 
 # 4. Wait for health check and print public IP URL

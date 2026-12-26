@@ -76,11 +76,16 @@ docker compose up -d       # restarts with the key loaded into backend env
 
 ---
 
+## Redeploy Latest Updates (1 Command)
+```bash
+cd ATSResume && bash deploy/ec2/redeploy.sh
+```
+*(Preserves `.env` and your SQLite data volume, pulls the latest commit from GitHub, rebuilds with `--force-recreate`, checks `/api/health`, and prints your Public IP URL.)*
+
 ## Day-2 Commands
 ```bash
 docker compose logs -f                    # live logs
 docker compose ps                         # status
-git pull && docker compose up -d --build  # pull updates & rebuild
 docker compose down                       # stop (keeps SQLite data)
 docker compose down -v                    # stop & wipe all data
 ```

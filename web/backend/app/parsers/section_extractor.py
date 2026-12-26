@@ -18,29 +18,39 @@ SECTION_PATTERNS: dict[str, list[str]] = {
     "summary": [
         "professional summary", "summary", "executive summary", "career summary",
         "profile", "objective", "career objective", "about me", "professional profile",
+        "career profile", "professional snapshot", "overview", "professional overview",
+        "profile summary", "brief summary",
     ],
     "skills": [
         "technical skills", "skills", "core competencies", "key skills",
         "technologies", "tech stack", "skills & expertise", "areas of expertise",
-        "competencies", "tools & technologies",
+        "competencies", "tools & technologies", "technical expertise", "skill set",
+        "core skills", "skills summary", "tools & platforms", "technical stack",
+        "it skills", "technical proficiencies", "key technologies", "expertise",
     ],
     "experience": [
         "professional experience", "work experience", "experience", "employment history",
-        "work history", "career history", "relevant experience",
+        "work history", "career history", "relevant experience", "employment details",
+        "experience summary", "professional background", "career experience",
     ],
     "projects": [
-        "projects", "key projects", "selected projects", "technical projects", "notable projects",
+        "projects", "key projects", "selected projects", "technical projects",
+        "notable projects", "project experience", "major projects", "academic projects",
     ],
     "education": [
-        "education", "academic background", "academics", "qualifications", "educational qualifications",
+        "education", "academic background", "academics", "qualifications",
+        "educational qualifications", "academic qualifications", "educational background",
+        "education & training", "degrees",
     ],
     "certifications": [
         "certifications", "certificates", "licenses & certifications", "credentials",
-        "professional certifications", "licenses",
+        "professional certifications", "licenses", "certifications & training",
+        "technical certifications", "courses & certifications",
     ],
     "achievements": [
-        "achievements", "accomplishments", "awards", "honors & awards", "awards & recognition",
-        "key achievements", "recognition",
+        "achievements", "accomplishments", "awards", "honors & awards",
+        "awards & recognition", "key achievements", "recognition", "honors",
+        "notable achievements", "awards and achievements",
     ],
 }
 
@@ -345,6 +355,24 @@ def extract_structured_resume(text: str) -> StructuredResume:
     contact = _parse_contact(header_lines, text)
     summary = " ".join(l.strip() for l in sections.get("summary", []) if l.strip())
     skills, categorized = _split_skills(raw_sections.get("skills", ""))
+    # Fallback: if no explicit Skills heading parsed, extract ONLY technologies literally present in text
+    if not skills and text.strip():
+        from app.ats_engine.jd_analyzer import TECH_TAXONOMY
+        seen_fb: set[str] = set()
+        fb_cats: list[SkillCategory] = []
+        for cat_name, terms in TECH_TAXONOMY.items():
+            matched: list[str] = []
+            for term in terms:
+                pat = r"(?<![A-Za-z0-9])" + re.escape(term) + r"(?![A-Za-z0-9])"
+                if re.search(pat, text, re.IGNORECASE) and term.lower() not in seen_fb:
+                    seen_fb.add(term.lower())
+                    skills.append(term)
+                    matched.append(term)
+            if matched:
+                fb_cats.append(SkillCategory(category=cat_name, skills=matched))
+        if fb_cats:
+            categorized = fb_cats
+
     experience, est_years = _parse_experience(raw_sections.get("experience", ""))
     projects = _parse_projects(raw_sections.get("projects", ""))
     education = _parse_education(raw_sections.get("education", ""))
