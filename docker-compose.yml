@@ -6,9 +6,9 @@ services:
     container_name: atsresume
     restart: unless-stopped
     ports:
-      # For quick temporary test via EC2 Public IP: http://<EC2_PUBLIC_IP>:8000
-      # For HTTPS production with Caddy/Nginx on the same host, change to "127.0.0.1:8000:8000"
-      - "${HOST_BIND:-0.0.0.0}:8000:8000"
+      # Exposed directly on the EC2 Public IP via HTTP (default port 80 -> http://<EC2_PUBLIC_IP>).
+      # Override HOST_PORT in .env (e.g. HOST_PORT=8000) or set HOST_BIND=127.0.0.1 behind a reverse proxy.
+      - "${HOST_BIND:-0.0.0.0}:${HOST_PORT:-80}:8000"
     env_file:
       - .env
     environment:
