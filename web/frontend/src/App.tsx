@@ -49,13 +49,20 @@ export default function App() {
 
   const refreshAll = async () => {
     try {
-      const [h, rs, js, ai] = await Promise.all([api.health(), api.listResumes(), api.listJobs(), api.getAiStatus()]);
+      const [h, rs, js, ai, ans] = await Promise.all([
+        api.health(),
+        api.listResumes(),
+        api.listJobs(),
+        api.getAiStatus(),
+        api.listAnalyses(),
+      ]);
       setHealth(h);
       setResumes(rs);
       setJobs(js);
       setAiStatus(ai);
       if (rs.length && !activeResumeId) setActiveResumeId(rs[0].id);
       if (js.length && !activeJobId) setActiveJobId(js[0].id);
+      if (ans.length && !report) setReport(ans[0]);
     } catch {
       // backend starting
     }
