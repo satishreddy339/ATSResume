@@ -1,0 +1,32 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: atsresume-netpol
+  namespace: atsresume
+spec:
+  podSelector:
+    matchLabels:
+      app: atsresume
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Allow inbound HTTP traffic on port 8000 (from ALB in VPC CIDR; tighten to your VPC CIDR)
+    - ports:
+        - protocol: TCP
+          port: 8000
+  egress:
+    # Allow DNS resolution inside cluster
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # Allow outbound HTTPS only (for optional Gemini / OpenAI / Anthropic / Groq APIs)
+    - ports:
+        - protocol: TCP
+          port: 443

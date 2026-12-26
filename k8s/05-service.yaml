@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: atsresume
+  namespace: atsresume
+  labels:
+    app: atsresume
+spec:
+  type: ClusterIP
+  selector:
+    app: atsresume
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
