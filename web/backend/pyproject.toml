@@ -1,0 +1,20 @@
+[project]
+name = "atsresume-backend"
+version = "1.0.0"
+description = "Local-First AI Resume Analyzer & Universal ATS Resume Builder Backend"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+
+[tool.pytest.ini_options]
+testpaths = ["../../tests"]
+asyncio_mode = "auto"
+pythonpath = ["."]
+addopts = "-v --tb=short"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["B008", "E501"]

@@ -1,0 +1,52 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Environment & Secrets
+.env
+.env.local
+*.pem
+*.key
+*.jks
+*.keystore
+local.properties
+
+# Local runtime data & temporary uploads
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+tmp_uploads/
+generated_docs/
+
+# Node / Frontend
+node_modules/
+web/frontend/dist/
+web/frontend/.vite/
+
+# Android / Gradle
+android/.gradle/
+android/build/
+android/app/build/
+android/.idea/
+*.iml
+# Keep release/debug APKs out of git by default unless explicitly requested; track source + build instructions
+# (we will document exact built APK paths and attach/verify them)
+android/app/release/*.apk
+android/app/debug/*.apk
+*.apk
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

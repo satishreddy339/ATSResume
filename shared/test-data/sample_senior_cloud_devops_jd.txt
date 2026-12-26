@@ -1,0 +1,35 @@
+Senior Cloud DevOps Engineer — Banking and Financial Services
+Location: Bengaluru / Hybrid
+Experience: 8–12 years
+
+Role Overview
+We are seeking a Senior Cloud DevOps Engineer to architect, secure, and operate mission-critical banking and financial services workloads across multi-cloud Kubernetes platforms.
+
+Mandatory Requirements
+- 8+ years of hands-on experience in Cloud and DevOps engineering within Banking, Financial Services, or FinTech.
+- Deep expertise with AWS (EKS, IAM, VPC, RDS, S3) and Azure (AKS, Entra ID, VNet) or GCP (GKE).
+- Production experience operating Kubernetes clusters, Helm, and Docker at scale.
+- Strong Infrastructure as Code experience using Terraform (reusable modules, remote state, policy as code).
+- Hands-on experience with API Gateway technologies such as Kong API Gateway (mTLS, OAuth2/JWT, rate limiting).
+- CI/CD and GitOps automation using Jenkins, Argo CD, and GitHub Actions.
+- Strong observability experience with Prometheus, Grafana, OpenTelemetry, and ELK Stack or Datadog.
+- Security engineering experience including HashiCorp Vault, Trivy, SonarQube, RBAC, and PCI-DSS / SOC 2 compliance controls.
+- Proficiency in Python and Bash scripting.
+
+Preferred Requirements
+- AWS Certified Solutions Architect or Certified Kubernetes Administrator (CKA) or CKS.
+- HashiCorp Certified: Terraform Associate.
+- Experience with service mesh technologies (Istio or Linkerd) and disaster recovery drills.
+- Experience with Open Policy Agent (OPA) / Kyverno or Falco runtime security.
+- Experience with MLOps or LLMOps platforms (MLflow, Kubeflow, vLLM, model governance) for banking AI initiatives.
+- Exposure to AWS Certified Security - Specialty.
+- Experience with Kafka or Confluent Platform event streaming.
+
+Non-Technical & Leadership Expectations
+- Strong stakeholder management across engineering, security, and compliance teams.
+- Clear technical communication, incident management, and runbook documentation.
+- Mentoring and collaboration with cross-functional development teams.
+- Structured problem-solving and project management for platform modernization.
+
+Education
+- Bachelor's degree in Computer Science, Engineering, or equivalent practical experience.

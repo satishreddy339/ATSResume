@@ -1,0 +1,56 @@
+AARAV SHARMA
+Bengaluru, India | +91-98765-43210 | aarav.sharma@example.com | linkedin.com/in/aarav-sharma-devops | github.com/aaravsharma-cloud
+
+SUMMARY
+Cloud and DevOps Engineer with 9.5 years of experience designing, automating, and operating multi-cloud platforms across AWS, Azure, and GCP in banking and FinTech environments. Experienced with Kubernetes, Terraform, Kong API Gateway, Jenkins, Argo CD, observability, and security automation, with hands-on exploration in MLOps and LLMOps workflows.
+
+SKILLS
+Cloud: AWS (EKS, IAM, VPC, RDS, S3, CloudWatch), Azure (AKS, Entra ID, VNet, Key Vault), GCP (GKE, Cloud Storage, IAM)
+DevOps & CI/CD: Jenkins, Argo CD, GitHub Actions, GitOps, Helm, Docker, Linux
+Infrastructure as Code: Terraform, Ansible, CloudFormation
+API Gateway & Networking: Kong API Gateway, NGINX, Istio, DNS, TLS/mTLS, Load Balancing
+Observability: Prometheus, Grafana, OpenTelemetry, ELK Stack, Datadog
+Security & Compliance: HashiCorp Vault, Trivy, SonarQube, RBAC, PCI-DSS aligned controls, SOC 2 readiness
+Scripting: Python, Bash, Go (basic), YAML, SQL
+MLOps / LLMOps: Kubeflow (poc), MLflow, LiteLLM gateway evaluation
+
+EXPERIENCE
+
+Lead Cloud DevOps Engineer | FinEdge Global Banking Services | Jan 2022 - Present
+- Responsible for managing production Kubernetes clusters on AWS EKS and Azure AKS hosting core payment and lending microservices.
+- Designed reusable Terraform modules for multi-account AWS landing zones, VPC peering, IAM least-privilege policies, and RDS provisioning.
+- Implemented Kong API Gateway for external and internal banking APIs including rate limiting, JWT authentication, mTLS, and audit logging.
+- Built GitOps delivery pipelines using Jenkins for CI and Argo CD for progressive multi-environment Kubernetes deployments.
+- Integrated Trivy container scanning, SonarQube static analysis, and HashiCorp Vault secrets injection into CI/CD pipelines to support PCI-DSS audit readiness.
+- Implemented centralized observability with Prometheus, Grafana, and OpenTelemetry across payment services.
+
+Senior DevOps Engineer | NovaPay Financial Technologies | Mar 2019 - Dec 2021
+- Responsible for cloud infrastructure migration from on-premises VMs to AWS and GCP GKE.
+- Automated application deployments using Jenkins shared libraries, Docker, and Helm charts across dev, staging, and production.
+- Configured ELK Stack and Datadog dashboards with alerting runbooks to improve incident triage.
+- Managed NGINX ingress controllers, SSL/TLS certificate automation, and blue-green release strategies.
+- Supported FinTech compliance audits by implementing RBAC, automated configuration drift checks, and backup verification scripts in Python and Bash.
+
+Systems & Build Engineer | Horizon Core Systems | Jun 2016 - Feb 2019
+- Maintained Linux production servers, Apache/NGINX web tiers, and PostgreSQL/MySQL databases.
+- Created Bash and Python automation scripts for log rotation, patching, monitoring checks, and release packaging.
+- Assisted in early adoption of Docker containerization and CI builds in Jenkins.
+
+PROJECTS
+Multi-Cloud API Platform Modernization
+- Consolidated legacy API endpoints behind Kong API Gateway on EKS and AKS with automated Terraform provisioning and GitOps policy management.
+
+Internal LLM Gateway Evaluation (Sandbox)
+- Evaluated LiteLLM proxy and MLflow tracking on a non-production GKE cluster for internal developer assistant cost monitoring and token logging.
+
+EDUCATION
+Bachelor of Technology in Computer Science and Engineering | National Institute of Engineering | 2012 - 2016
+
+CERTIFICATIONS
+- AWS Certified Solutions Architect - Associate
+- Certified Kubernetes Administrator (CKA)
+- HashiCorp Certified: Terraform Associate
+
+ACHIEVEMENTS
+- Recognized with Quarterly Engineering Excellence Award at FinEdge Global Banking Services for multi-region Kubernetes disaster recovery drill execution.
+- Led internal DevOps enablement workshops on Terraform modules and GitOps workflows for application engineering teams.
