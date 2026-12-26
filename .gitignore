@@ -19,7 +19,7 @@ venv/
 local.properties
 
 # Local runtime data & temporary uploads
-data/
+/data/
 *.db
 *.db-journal
 *.db-wal
