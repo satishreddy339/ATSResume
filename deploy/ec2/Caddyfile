@@ -1,0 +1,12 @@
+# Optional automatic HTTPS reverse proxy (Let's Encrypt) for EC2 with a custom domain.
+# Replace ats.example.com with your domain pointing (DNS A record) to your EC2 Public IP.
+#
+# Generate a bcrypt password hash for Basic Auth:
+#   docker run --rm caddy:2-alpine caddy hash-password --plaintext 'CHANGE_ME_STRONG_PASSWORD'
+
+ats.example.com {
+    basic_auth {
+        admin $2a$14$REPLACE_WITH_BCRYPT_HASH_FROM_CADDY
+    }
+    reverse_proxy 127.0.0.1:8000
+}

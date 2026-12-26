@@ -1,0 +1,29 @@
+services:
+  atsresume:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: atsresume
+    restart: unless-stopped
+    ports:
+      # For quick temporary test via EC2 Public IP: http://<EC2_PUBLIC_IP>:8000
+      # For HTTPS production with Caddy/Nginx on the same host, change to "127.0.0.1:8000:8000"
+      - "${HOST_BIND:-0.0.0.0}:8000:8000"
+    env_file:
+      - .env
+    environment:
+      APP_HOST: "0.0.0.0"
+      APP_PORT: "8000"
+      DATA_DIR: "/data"
+      SQLITE_DB_PATH: "/data/atsresume.db"
+    volumes:
+      - atsresume_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  atsresume_data:
